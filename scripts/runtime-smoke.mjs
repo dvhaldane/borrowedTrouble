@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+const origin=process.env.TEST_BASE??'http://127.0.0.1:8787';
+async function call(path,{data,token,expect=200,site=origin}={}){
+ const r=await fetch(origin+path,{method:data===undefined?'GET':'POST',cache:'no-store',headers:{...(data!==undefined?{'content-type':'application/json',origin:site}:{}),...(token?{authorization:'Bearer '+token}:{})},body:data===undefined?undefined:JSON.stringify(data)});
+ assert.equal(r.status,expect,await r.clone().text());assert.match(r.headers.get('cache-control'),/no-store/);return r.json();
+}
+const start=await call('/api/clubs',{data:{name:'Host (smoke)'},expect:201});
+const root='/api/club/'+start.state.id+'/';
+const [first,second]=start.state.links;
+await call(root+'state',{expect:401});
+await call(root+'join',{data:{invite:first,name:'Guest'},site:'https://elsewhere.example',expect:403});
+const join=invite=>call(root+'join',{data:{invite,name:'Guest '+invite.slice(0,2)},expect:201});
+const a=await join(first);
+await call(root+'join',{data:{invite:first,name:'Another'},expect:409});
+const b=await join(second);
+assert.equal(b.state.board.day,1);
+assert.ok(b.state.board.due>Date.now());
+assert.equal(b.state.links,undefined);
+const move=(token,move,round=1,expect=200)=>call(root+'move',{token,data:{round,move},expect});
+await move(a.session,{kind:'scout',route:'Front door'},99,409);
+await move(a.session,{kind:'raid',route:'Skylight',trick:'Magnet'});
+const own=await call(root+'state',{token:a.session});
+assert.equal(own.board.move.trick,'Magnet');
+const other=await call(root+'state',{token:b.session});
+assert.equal(other.seats[1].ready,true);
+assert.equal(other.board.move,undefined);
+assert.deepEqual(other.board.history,[]);
+await move(a.session,{kind:'scout',route:'Front door'},1,409);
+await move(start.session,{kind:'defend',placements:[{route:'Front door',trap:'Guard dog'},{route:'Skylight',trap:'Decoy'}]});
+await move(b.session,{kind:'scout',route:'Delivery hatch'});
+const locked=await call(root+'state',{token:start.session});
+assert.ok(locked.seats.every(s=>s.ready));
+assert.equal(locked.board.seq,1);
+assert.equal(locked.links,undefined);
+console.log('Runtime smoke passed: private three-seat club, one-use invites, hidden moves, immutable locks, scheduled first reveal.');
