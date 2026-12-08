@@ -21,9 +21,15 @@ npm test
 npm run dev
 ```
 
-Open the Wrangler URL (normally `http://localhost:8787`). Vite builds the React UI; Cloudflare serves its assets and routes the API to a SQLite-backed Durable Object per club. For production, configure your own Cloudflare account and run `npm run deploy` after signing in with Wrangler. No production deploy is triggered by this repository.
+Open the Wrangler URL (normally `http://localhost:8787`). Vite builds the React UI; Cloudflare serves its assets and routes the API to a SQLite-backed Durable Object per club.
 
 The Worker alone resolves moves and stores a versioned replay event list. PixiJS animates that list using WebGL. The current shop and four sprite assets are original generated project imagery; the three seats share one scene and the later novelty trophies use simple glyphs. On reduced-motion devices and where WebGL is unavailable, the recap remains readable.
+
+## Cloudflare deployment
+
+The production site is served by the Borrowed Trouble **Worker**, not a static Pages project. In Workers Builds, connect this repository, choose `main` as the production branch and `/` as the root, set `npm run build` as the build command, and use `npx wrangler deploy` as the deploy command. Vite builds `dist`, which Wrangler uploads with the server. The Worker name is `borrowed-trouble` in `wrangler.jsonc`; confirm the custom domain routes to the Worker receiving the deployment. GitHub CI checks the local Worker but does not deploy.
+
+For a manual deploy from an authenticated workstation, run `npm ci` and `npm run deploy` from the repository root. Once Cloudflare has published, verify that the domain serves the game, not the starter page, and confirm you can create a private club.
 
 ## Public repository boundaries
 
